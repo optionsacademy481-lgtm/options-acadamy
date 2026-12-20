@@ -36,6 +36,8 @@ body:has(.login-wrap:not([hidden])) #app-view{display:none!important}
   box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center}
 .login-card form{text-align:start;margin-top:1rem}
 .login-icon{width:84px;height:84px;border-radius:22px}
+.install-hint{margin:1rem 0 0;padding:.8rem .9rem;border-radius:14px;background:#fff7e0;
+  border:1.5px solid var(--gold);color:#6b4e00;font-size:.92rem;font-weight:600;text-align:start}
 
 /* header */
 .topbar{background:linear-gradient(160deg,var(--brand),var(--brand2));color:#fff;
@@ -180,3 +182,25 @@ details.script-section[open] summary::after{content:" ▴"}
   background:var(--brand);color:#fff;border-radius:14px;padding:.85rem 1rem;text-align:center;font-weight:800;
   z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 @media(max-width:380px){.brand{font-size:1.1rem}.stat .num{font-size:1.15rem}}
+
+/* revenue dashboard */
+.revenue-card{background:linear-gradient(160deg,#fff,#eefaf4);border:1.5px solid var(--accent)}
+.rev-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
+@media(max-width:640px){.rev-grid{grid-template-columns:1fr 1fr}}
+.rev-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:.8rem .6rem;text-align:center;min-width:0}
+.rev-card.big{background:linear-gradient(150deg,var(--brand),#0e5c46);color:#fff;border-color:transparent}
+.rev-lbl{font-weight:800;font-size:.85rem;opacity:.85}
+.rev-num{font-size:1.45rem;font-weight:900;overflow-wrap:anywhere}
+.rev-sub{font-size:.78rem;opacity:.8;font-weight:700}
+.rev-meta{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;margin:.9rem 0 .5rem;font-size:.92rem}
+.rev-ratio{height:14px;background:var(--gold);border-radius:999px;overflow:hidden}
+.rev-ratio>div{height:100%;background:var(--accent);transition:width .3s}
+.rev-chart-title{margin:1rem 0 .4rem;font-size:.95rem;color:var(--brand)}
+.rev-chart{display:grid;grid-template-columns:repeat(14,1fr);gap:.25rem;align-items:end}
+.rev-bar-col{display:flex;flex-direction:column;align-items:center;gap:.25rem;min-width:0}
+.rev-bar-val{font-size:.58rem;font-weight:800;color:var(--brand);writing-mode:vertical-rl;min-height:3.2em}
+.rev-bar-track{width:100%;max-width:26px;height:110px;background:#e6ecf3;border-radius:8px;display:flex;align-items:flex-end;overflow:hidden}
+.rev-bar{width:100%;background:linear-gradient(180deg,#12b886,var(--accent));border-radius:8px 8px 0 0;transition:height .3s}
+.rev-bar-date{font-size:.62rem;color:var(--muted);font-weight:700}
+.revenue-live{display:flex;flex-wrap:wrap;gap:.35rem 1rem;background:var(--accent-soft);border:1.5px solid var(--accent);
+  border-radius:14px;padding:.8rem 1rem;margin:.4rem 0 .9rem;font-size:.95rem}

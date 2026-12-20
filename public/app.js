@@ -55,8 +55,30 @@ async function api(path, options = {}) {
   return data;
 }
 
+// ---------- install hint (full-screen like a real app) ----------
+function showInstallHint() {
+  const el = $('#install-hint');
+  if (!el) return;
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (standalone) return; // already opened from home screen, full screen
+  const ua = navigator.userAgent || '';
+  const inApp = /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Line\/|Twitter/i.test(ua);
+  const ios = /iPhone|iPad|iPod/i.test(ua);
+  let msg;
+  if (inApp) {
+    msg = '📱 נפתח מתוך אפליקציה אחרת, לכן זה לא על כל המסך. לחצו על ⋯ ובחרו "פתיחה בדפדפן" (Safari/Chrome), ואז הוסיפו למסך הבית.';
+  } else if (ios) {
+    msg = '📱 כדי שייפתח על כל המסך כמו אפליקציה: כפתור שיתוף ⬆️ ← "הוסף למסך הבית".';
+  } else {
+    msg = '📱 כדי שייפתח על כל המסך כמו אפליקציה: תפריט ⋮ ← "התקנת האפליקציה" / "הוספה למסך הבית".';
+  }
+  el.textContent = msg;
+  el.hidden = false;
+}
+
 // ---------- auth ----------
 async function boot() {
+  showInstallHint();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   const { user } = await api('/api/me');
   if (user) {
@@ -355,7 +377,98 @@ function renderScripts() {
   });
 }
 
-// ---------- metrics ----------
+// ---------- metrics / revenue ----------
+const VAT_RATE = 0.18;
+const PRICE_3000 = 3000;
+const PRICE_7000 = 7000;
+const money = (n) => `₪${Math.round(Number(n) || 0).toLocaleString('he-IL')}`;
+// Legacy compatibility: a stored manual `income` is the day's total before VAT
+// when present; otherwise revenue is computed from client counts. The form's
+// income field edits only the extra amount above the computed client revenue,
+// and saving stores computed+extra back into `income` (no schema change).
+function dayRevenue(m) {
+  const s3 = Number(m?.sales_3000) || 0;
+  const s7 = Number(m?.sales_7000) || 0;
+  const computed = s3 * PRICE_3000 + s7 * PRICE_7000;
+  const stored = Number(m?.income) || 0;
+  const beforeVat = stored > 0 ? stored : computed;
+  return { s3, s7, customers: s3 + s7, computed, extra: Math.max(0, stored - computed),
+    beforeVat, vat: beforeVat * VAT_RATE, total: beforeVat * (1 + VAT_RATE) };
+}
+function revenueRows() {
+  const byDate = new Map((state.metricsHistory || []).map((m) => [m.date, { ...m }]));
+  if (state.metrics) byDate.set(currentDate, { ...state.metrics, date: currentDate });
+  // Live (unsaved) form values for the selected day.
+  const form = $('#metrics-form');
+  if (form && form.elements.sales_3000) {
+    const s3 = Number(form.elements.sales_3000.value) || 0;
+    const s7 = Number(form.elements.sales_7000.value) || 0;
+    const extra = Number(form.elements.income.value) || 0;
+    const base = byDate.get(currentDate) || { date: currentDate };
+    byDate.set(currentDate, { ...base, sales_3000: s3, sales_7000: s7,
+      income: s3 * PRICE_3000 + s7 * PRICE_7000 + extra });
+  }
+  return [...byDate.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+function sumRevenue(rows) {
+  return rows.reduce((acc, m) => {
+    const r = dayRevenue(m);
+    acc.beforeVat += r.beforeVat; acc.vat += r.vat; acc.total += r.total;
+    acc.customers += r.customers; acc.s3 += r.s3; acc.s7 += r.s7;
+    return acc;
+  }, { beforeVat: 0, vat: 0, total: 0, customers: 0, s3: 0, s7: 0 });
+}
+function renderRevenue() {
+  const box = $('#revenue-dashboard');
+  const live = $('#revenue-live');
+  if (!box) return;
+  const rows = revenueRows();
+  const today = sumRevenue(rows.filter((m) => m.date === currentDate));
+  const dow = new Date(`${currentDate}T12:00:00Z`).getUTCDay();
+  const weekFrom = addDays(currentDate, -dow);
+  const weekTo = addDays(weekFrom, 6);
+  const week = sumRevenue(rows.filter((m) => m.date >= weekFrom && m.date <= weekTo));
+  const month = sumRevenue(rows.filter((m) => String(m.date).startsWith(currentDate.slice(0, 7))));
+  const all = sumRevenue(rows);
+  const avg = all.customers ? all.beforeVat / all.customers : 0;
+  const pct3 = all.customers ? Math.round((all.s3 / all.customers) * 100) : 0;
+  const pct7 = all.customers ? 100 - pct3 : 0;
+  const card = (lbl, r, big) => `<div class="rev-card${big ? ' big' : ''}">
+      <div class="rev-lbl">${lbl}</div><div class="rev-num">${money(r.beforeVat)}</div>
+      <div class="rev-sub">לפני מע״מ · כולל מע״מ ${money(r.total)}</div>
+      <div class="rev-sub">${r.customers} לקוחות</div></div>`;
+  const days14 = Array.from({ length: 14 }, (_, i) => addDays(currentDate, i - 13));
+  const byDate = new Map(rows.map((m) => [m.date, dayRevenue(m).beforeVat]));
+  const max = Math.max(1, ...days14.map((d) => byDate.get(d) || 0));
+  const bars = days14.map((d) => {
+    const v = byDate.get(d) || 0;
+    const h = v ? Math.max(4, Math.round((v / max) * 100)) : 0;
+    return `<div class="rev-bar-col" title="${d}: ${money(v)}">
+      <div class="rev-bar-val">${v ? money(v) : ''}</div>
+      <div class="rev-bar-track"><div class="rev-bar" style="height:${h}%"></div></div>
+      <div class="rev-bar-date">${d.slice(8)}/${d.slice(5, 7)}</div></div>`;
+  }).join('');
+  box.innerHTML = `<div class="card revenue-card">
+    <h2>💰 הכנסות</h2>
+    <div class="rev-grid">${card('היום', today, true)}${card('השבוע', week)}${card('החודש', month)}${card('סך הכול', all, true)}</div>
+    <div class="rev-meta">
+      <span>👥 <b>${all.customers}</b> לקוחות בסך הכול</span>
+      <span>ממוצע ללקוח <b>${money(avg)}</b> לפני מע״מ</span>
+      <span>יחס חבילות: <b>${pct3}%</b> ב־3K · <b>${pct7}%</b> ב־7K</span>
+      <span>מע״מ מצטבר (18%): <b>${money(all.vat)}</b></span>
+    </div>
+    <div class="rev-ratio"><div style="width:${pct3}%"></div></div>
+    <h3 class="rev-chart-title">הכנסה לפני מע״מ, 14 יום אחרונים</h3>
+    <div class="rev-chart">${bars}</div>
+  </div>`;
+  if (live) {
+    live.innerHTML = `<b>חישוב אוטומטי להיום:</b>
+      <span>לפני מע״מ <b>${money(today.beforeVat)}</b></span>
+      <span>מע״מ 18% <b>${money(today.vat)}</b></span>
+      <span>סך כולל מע״מ <b>${money(today.total)}</b></span>
+      <span>${today.customers} לקוחות (${today.s3}×3K + ${today.s7}×7K)</span>`;
+  }
+}
 function renderMetrics() {
   const form = $('#metrics-form');
   const m = state.metrics || {};
@@ -371,21 +484,29 @@ function renderMetrics() {
       <div class="stat"><div class="num">${per1000}</div><div class="lbl">עוקבים ל־1,000 צפיות</div></div>`;
   }
   for (const key of ['cold_leads', 'calls_booked', 'hot_calls', 'followers', 'sales_3000',
-                     'sales_7000', 'income', 'site_visits', 'site_inquiries']) {
+                     'sales_7000', 'site_visits', 'site_inquiries']) {
     if (form.elements[key]) form.elements[key].value = m[key] ?? '';
   }
+  if (form.elements.income) form.elements.income.value = dayRevenue(m).extra || '';
   if (form.elements.note) form.elements.note.value = m.note || '';
   $('#metrics-saved').hidden = true;
+  renderRevenue();
 }
+['sales_3000', 'sales_7000', 'income'].forEach((name) => {
+  const input = document.querySelector(`#metrics-form [name="${name}"]`);
+  if (input) input.addEventListener('input', renderRevenue);
+});
 
 $('#metrics-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
   const payload = { date: currentDate, note: fd.get('note') || '' };
   for (const key of ['cold_leads', 'calls_booked', 'hot_calls', 'followers', 'sales_3000',
-                     'sales_7000', 'income', 'site_visits', 'site_inquiries']) {
+                     'sales_7000', 'site_visits', 'site_inquiries']) {
     payload[key] = Number(fd.get(key) || 0);
   }
+  payload.income = payload.sales_3000 * PRICE_3000 + payload.sales_7000 * PRICE_7000
+    + (Number(fd.get('income') || 0));
   try {
     await api('/api/metrics', { method: 'PUT', body: JSON.stringify(payload) });
     $('#metrics-saved').hidden = false;

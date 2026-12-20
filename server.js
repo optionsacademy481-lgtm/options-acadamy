@@ -576,6 +576,7 @@ async function handler(req, res) {
           .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
         return sendJson(res, 200, {
           user, ...getDayState(state, date), week: getWeekSummary(state, date),
+          metricsHistory: Object.values(state.metrics).sort((a, b) => String(a.date).localeCompare(String(b.date))),
           latestReview, formatTargets: FORMAT_TARGETS, performanceTargets: PERFORMANCE_TARGETS,
         });
       }

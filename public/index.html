@@ -11,7 +11,7 @@
   <title>מערכת שיפור העסק — אורי וערן</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -30,7 +30,7 @@
         <p id="login-error" class="error" role="alert"></p>
         <button type="submit" class="btn primary big">כניסה</button>
       </form>
-      <p class="muted small">טיפ: הוסיפו למסך הבית כדי לפתוח כמו אפליקציה, על כל המסך.</p>
+      <p id="install-hint" class="install-hint" hidden></p>
     </div>
   </section>
 
@@ -90,6 +90,7 @@
 
       <section id="tab-metrics" class="tab-panel" hidden>
         <div id="growth-kpis" class="stat-grid growth-grid"></div>
+        <div id="revenue-dashboard"></div>
         <form id="metrics-form" class="card">
           <h2>📊 מדדי היום</h2>
           <div class="grid2">
@@ -97,12 +98,13 @@
             <label>לידים קרים <input name="cold_leads" type="number" min="0" inputmode="numeric"></label>
             <label>שיחות שנקבעו <input name="calls_booked" type="number" min="0" inputmode="numeric"></label>
             <label>שיחות חמות (אורי) <input name="hot_calls" type="number" min="0" inputmode="numeric"></label>
-            <label>מכירות 3,000 ₪ <input name="sales_3000" type="number" min="0" inputmode="numeric"></label>
-            <label>מכירות 7,000 ₪ <input name="sales_7000" type="number" min="0" inputmode="numeric"></label>
-            <label>הכנסה (₪) <input name="income" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label>לקוחות 3,000 ₪ + מע״מ <input name="sales_3000" type="number" min="0" inputmode="numeric"></label>
+            <label>לקוחות 7,000 ₪ + מע״מ <input name="sales_7000" type="number" min="0" inputmode="numeric"></label>
+            <label>הכנסה אחרת נוספת (₪ לפני מע״מ) <input name="income" type="number" min="0" step="any" inputmode="decimal"></label>
             <label>כניסות לאתר <input name="site_visits" type="number" min="0" inputmode="numeric"></label>
             <label>פניות מהאתר <input name="site_inquiries" type="number" min="0" inputmode="numeric"></label>
           </div>
+          <div id="revenue-live" class="revenue-live" aria-live="polite"></div>
           <label>הערה <textarea name="note" rows="2" placeholder="מה קרה היום במספרים?"></textarea></label>
           <button class="btn primary big" type="submit">שמירת מדדים</button>
           <p id="metrics-saved" class="saved-note" hidden>נשמר ✓</p>
