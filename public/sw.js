@@ -1,7 +1,7 @@
 'use strict';
 // Basic service worker: cache the app shell only. API calls are never cached,
 // so task state is always live and private data never sits in the cache.
-const CACHE = 'options-academy-shell-v2';
+const CACHE = 'options-academy-shell-v3';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

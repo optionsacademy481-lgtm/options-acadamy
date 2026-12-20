@@ -26,8 +26,12 @@ textarea{resize:vertical}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
 
 /* login */
-.login-wrap{min-height:100dvh;display:grid;place-items:center;padding:1rem;
-  background:linear-gradient(160deg,var(--brand),var(--brand2) 60%,#0e5c46)}
+.login-wrap{position:fixed;inset:0;z-index:1000;height:100dvh;width:100vw;display:grid;place-items:center;
+  padding:calc(1rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom));
+  overflow-y:auto;background:linear-gradient(160deg,var(--brand),var(--brand2) 60%,#0e5c46)}
+.login-wrap[hidden]{display:none!important}
+body:has(.login-wrap:not([hidden])){overflow:hidden}
+body:has(.login-wrap:not([hidden])) #app-view{display:none!important}
 .login-card{background:var(--card);border-radius:24px;padding:1.8rem 1.4rem;width:100%;max-width:400px;
   box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center}
 .login-card form{text-align:start;margin-top:1rem}
