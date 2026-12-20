@@ -1,0 +1,28 @@
+# Render Blueprint — free deployment for Ori & Eran's private app.
+# Data lives in Neon Postgres (free), so Render Free sleeping after
+# ~15 idle minutes loses nothing; first request wakes it (~1 minute).
+services:
+  - type: web
+    name: options-academy-app
+    runtime: node
+    plan: free
+    buildCommand: "true" # zero dependencies, nothing to build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # Set these in the Render dashboard (never commit real values):
+      - key: DATABASE_URL # Neon Free connection string (postgresql://...)
+        sync: false
+      - key: SESSION_SECRET # long random string
+        sync: false
+      - key: SYNC_API_KEY # Bearer key for Muse sync API
+        sync: false
+      - key: APP_USERS_JSON # [{"username":"ori",...},{"username":"eran",...}]
+        sync: false
+      - key: SEED_DEMO # "true" only for the very first deploy on an empty DB
+        value: "true"

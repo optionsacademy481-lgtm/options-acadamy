@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2a43">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="אקדמיית האופציות">
+  <title>מערכת שיפור העסק — אורי וערן</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <section id="login-view" class="login-wrap" hidden>
+    <div class="login-card">
+      <img src="/icon.svg" alt="" class="login-icon">
+      <h1>מערכת שיפור העסק</h1>
+      <p class="muted">כניסה פרטית לאורי ולערן בלבד.</p>
+      <form id="login-form">
+        <label>שם משתמש
+          <input id="login-username" name="username" autocomplete="username" required>
+        </label>
+        <label>סיסמה
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <p id="login-error" class="error" role="alert"></p>
+        <button type="submit" class="btn primary big">כניסה</button>
+      </form>
+      <p class="muted small">טיפ: אחרי הכניסה, הוסיפו את הדף למסך הבית כדי לפתוח אותו כמו אפליקציה.</p>
+    </div>
+  </section>
+
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="topbar-main">
+        <div>
+          <div class="brand">מערכת שיפור העסק</div>
+          <div id="today-label" class="muted small"></div>
+        </div>
+        <div class="topbar-actions">
+          <span id="user-label" class="chip"></span>
+          <button id="logout-btn" class="btn ghost small-btn" type="button">יציאה</button>
+        </div>
+      </div>
+      <div class="date-nav">
+        <button id="prev-day" class="btn ghost" type="button" aria-label="יום קודם">‹</button>
+        <input id="date-picker" type="date">
+        <button id="next-day" class="btn ghost" type="button" aria-label="יום הבא">›</button>
+        <button id="today-btn" class="btn ghost" type="button">היום</button>
+      </div>
+      <div id="focus-box" class="focus-box" hidden>
+        <div class="focus-title">מוקד היום</div>
+        <div id="focus-text"></div>
+        <div id="summary-text" class="muted small"></div>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="today" type="button">היום</button>
+      <button class="tab" data-tab="scripts" type="button">תסריטים</button>
+      <button class="tab" data-tab="metrics" type="button">מדדים</button>
+      <button class="tab" data-tab="week" type="button">שבוע</button>
+    </nav>
+
+    <main>
+      <section id="tab-today" class="tab-panel">
+        <div class="filter-row" id="owner-filter">
+          <button class="filter active" data-owner="all" type="button">הכול</button>
+          <button class="filter" data-owner="ori" type="button">אורי</button>
+          <button class="filter" data-owner="eran" type="button">ערן</button>
+          <button class="filter" data-owner="together" type="button">יחד</button>
+        </div>
+        <div id="tasks-list"></div>
+        <details class="add-box">
+          <summary>הוספת משימה ידנית</summary>
+          <form id="add-task-form">
+            <label>כותרת <input name="title" required></label>
+            <div class="grid2">
+              <label>אחראי
+                <select name="owner">
+                  <option value="together">יחד</option>
+                  <option value="ori">אורי</option>
+                  <option value="eran">ערן</option>
+                </select>
+              </label>
+              <label>שעה <input name="time" type="time"></label>
+            </div>
+            <label>פירוט <textarea name="details" rows="2"></textarea></label>
+            <button class="btn primary" type="submit">הוספה</button>
+          </form>
+        </details>
+      </section>
+
+      <section id="tab-scripts" class="tab-panel" hidden>
+        <p class="muted">צהריים לחשיפה עם גשר לסדרה, ערב למסך/שרשרת אופציות. יעדי שער לכל סרטון: Skip מתחת ל־65%, זמן צפייה לפחות 8 שניות, לפחות 3.5 שמירות ו־1.4 עוקבים לכל 1,000 צפיות. כיתוב מסתיים בשאלה.</p>
+        <div id="scripts-list"></div>
+      </section>
+
+      <section id="tab-metrics" class="tab-panel" hidden>
+        <div id="growth-kpis" class="stat-grid growth-grid"></div>
+        <form id="metrics-form" class="card">
+          <h2>מדדי היום</h2>
+          <div class="grid2">
+            <label>עוקבים חדשים <input name="followers" type="number" min="0" inputmode="numeric"></label>
+            <label>לידים קרים <input name="cold_leads" type="number" min="0" inputmode="numeric"></label>
+            <label>שיחות שנקבעו <input name="calls_booked" type="number" min="0" inputmode="numeric"></label>
+            <label>שיחות חמות (אורי) <input name="hot_calls" type="number" min="0" inputmode="numeric"></label>
+            <label>מכירות 3,000 ₪ <input name="sales_3000" type="number" min="0" inputmode="numeric"></label>
+            <label>מכירות 7,000 ₪ <input name="sales_7000" type="number" min="0" inputmode="numeric"></label>
+            <label>הכנסה (₪) <input name="income" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label>כניסות לאתר <input name="site_visits" type="number" min="0" inputmode="numeric"></label>
+            <label>פניות מהאתר <input name="site_inquiries" type="number" min="0" inputmode="numeric"></label>
+          </div>
+          <label>הערה <textarea name="note" rows="2" placeholder="מה קרה היום במספרים?"></textarea></label>
+          <button class="btn primary big" type="submit">שמירת מדדים</button>
+          <p id="metrics-saved" class="saved-note" hidden>נשמר ✓</p>
+        </form>
+      </section>
+
+      <section id="tab-week" class="tab-panel" hidden>
+        <div id="week-box"></div>
+      </section>
+    </main>
+
+    <footer class="footer muted small">
+      תוכן חינוכי בלבד, אינו ייעוץ השקעות או המלצה אישית. מסחר באופציות כרוך בסיכון.
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>

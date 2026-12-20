@@ -1,0 +1,14 @@
+{
+  "description": "Private shared app for Ori & Eran: daily tasks, short video scripts, growth metrics, weekly review. Zero dependencies; Neon Postgres on Render Free/Vercel, SQLite locally.",
+  "engines": {
+    "node": "24.x"
+  },
+  "name": "options-academy-app",
+  "private": true,
+  "scripts": {
+    "hash-password": "node scripts/hash-password.js",
+    "start": "node server.js",
+    "test": "node scripts/smoke-test.js"
+  },
+  "version": "1.0.0"
+}
