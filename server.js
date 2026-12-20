@@ -240,6 +240,13 @@ function upsertDayInto(state, payload) {
     updated_at: ts,
   };
 
+  if (payload.replace) {
+    const keepTasks = new Set((payload.tasks || []).map((t) => t.externalId || t.external_id).filter(Boolean));
+    const keepScripts = new Set((payload.scripts || []).map((x) => x.externalId || x.external_id).filter(Boolean));
+    state.tasks = state.tasks.filter((x) => x.date !== date || keepTasks.has(x.external_id));
+    state.scripts = state.scripts.filter((x) => x.date !== date || keepScripts.has(x.external_id));
+  }
+
   (Array.isArray(payload.tasks) ? payload.tasks : []).forEach((t, i) => {
     if (!t || !t.title) return;
     const externalId = cleanStr(t.externalId || t.external_id || slugId('task', `${date}:${t.title}`), 200);
@@ -264,10 +271,11 @@ function upsertDayInto(state, payload) {
       external_id: externalId, date,
       title: cleanStr(x.title, 500), format: cleanStr(x.format || 'educational', 50),
       goal: cleanStr(x.goal, 500), publish_time: cleanStr(x.publishTime || x.publish_time, 20),
-      hook: cleanStr(x.hook, 2000), body: cleanStr(x.body), filming: cleanStr(x.filming),
+      hook: cleanStr(x.hook, 2000), body: cleanStr(x.body),
+      filming: cleanStr(x.filming || x.shooting),
       caption: cleanStr(x.caption, 5000), cta: cleanStr(x.cta, 1000),
-      target_duration: cleanStr(x.targetDuration || x.target_duration, 100),
-      pinned_comment: cleanStr(x.pinnedComment || x.pinned_comment, 1000),
+      target_duration: cleanStr(x.targetDuration || x.target_duration || x.targetLength, 100),
+      pinned_comment: cleanStr(x.pinnedComment || x.pinned_comment || x.pinned, 1000),
       sort_order: cleanInt(x.sortOrder ?? i, 10000), updated_at: ts,
     };
     const idx = state.scripts.findIndex((y) => y.date === date && y.external_id === externalId);
