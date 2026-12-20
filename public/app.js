@@ -106,13 +106,6 @@ document.querySelectorAll('.tab').forEach((btn) => {
     document.querySelectorAll('.tab-panel').forEach((p) => { p.hidden = p.id !== `tab-${btn.dataset.tab}`; });
   });
 });
-document.querySelectorAll('#owner-filter .filter').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    ownerFilter = btn.dataset.owner;
-    document.querySelectorAll('#owner-filter .filter').forEach((b) => b.classList.toggle('active', b === btn));
-    renderTasks();
-  });
-});
 
 // ---------- state ----------
 async function loadState() {
@@ -136,67 +129,130 @@ function renderAll() {
   } else {
     focusBox.hidden = true;
   }
+  renderDayBanner();
   renderTasks();
   renderScripts();
   renderMetrics();
   renderWeek();
 }
 
+
+async function renderDayBanner(){
+  const box = $('#day-banner'); if(!box) return; box.innerHTML='';
+  const hasPlan = (state.tasks&&state.tasks.length)||(state.scripts&&state.scripts.length);
+  if (hasPlan) return;
+  const tomorrow = addDays(currentDate,1);
+  try{
+    const t = await api(`/api/state?date=${tomorrow}`);
+    if ((t.tasks&&t.tasks.length)||(t.scripts&&t.scripts.length)){
+      box.innerHTML = `<div class="day-banner">📅 אין תוכנית ליום הזה, אבל יש תוכנית למחר (${fmtDate(tomorrow)}).<br>
+        <button type="button" class="btn primary" id="goto-tomorrow">מעבר לתוכנית של מחר ←</button></div>`;
+      $('#goto-tomorrow').addEventListener('click',()=>{ currentDate=tomorrow; $('#date-picker').value=tomorrow; loadState(); });
+    }
+  }catch(e){}
+}
+
 function emptyBox(text) { return `<div class="empty">${esc(text)}</div>`; }
 
 // ---------- tasks ----------
+const CHAPTERS = [
+  { key:'content', icon:'🎬', title:'תוכן וצילום', words:['סרטון','צילום','תסריט','עריכה','פרסום','ריל','קרוסלה','הוק','כיתוב','אינסטגרם','B-roll','ראיון'] },
+  { key:'sales', icon:'📞', title:'מכירות ולידים', words:['ליד','שיח','מכיר','לקוח','פייפליין','מדריך','וואטסאפ'] },
+  { key:'site', icon:'🌐', title:'אתר ושיווק', words:['אתר','ביו','קישור','נעוצ','שיווק','options-academy'] },
+  { key:'learn', icon:'📚', title:'לימוד וחומר', words:['חומר','מצגת','קורס','לימוד','מפגש','תלמיד'] },
+  { key:'manage', icon:'🎯', title:'ניהול ומדידה', words:['יעד','מדד','בדק','סיכום','תכנון','מעקב'] },
+];
+function chapterOf(t){
+  const hay = `${t.title||''} ${t.details||''}`;
+  for (const c of CHAPTERS) if (c.words.some(w=>hay.includes(w))) return c;
+  return { key:'other', icon:'📌', title:'כללי' };
+}
+const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M4 12.5 L9.5 18 L20 6"/></svg>';
+function taskCard(t){
+  return `<article class="task ${esc(t.status)}" data-id="${t.id}">
+    <div class="task-main">
+      <button type="button" class="check" data-toggle aria-label="סימון בוצע / לא בוצע" title="לחצו לסימון">${CHECK_SVG}</button>
+      <div class="task-body">
+        <div class="task-title">${esc(t.title)}</div>
+        <div class="meta">
+          ${t.time?`<span class="tag">🕐 ${esc(t.time)}</span>`:''}
+          ${t.duration_min?`<span class="tag">${t.duration_min} דק׳</span>`:''}
+          ${t.priority==='high'?'<span class="tag high">⭐ עדיפות גבוהה</span>':''}
+          ${t.status==='done'?'<span class="tag gate-pass">בוצע ✓</span>':''}
+          ${t.status==='skipped'?'<span class="tag high">דולג</span>':''}
+        </div>
+        ${t.details?`<div class="details">${esc(t.details)}</div>`:''}
+        ${t.why?`<div class="why">${esc(t.why)}</div>`:''}
+        <div class="task-actions">
+          ${t.status!=='skipped'?'<button type="button" class="mini-btn" data-status="skipped">דלג</button>':'<button type="button" class="mini-btn active-open" data-status="open">החזר לפתוח</button>'}
+          <button type="button" class="mini-btn" data-note-toggle>✏️ הערה</button>
+        </div>
+        <div class="note-row" ${t.note?'':'hidden'}>
+          <textarea rows="2" placeholder="מה קרה בפועל? הערת ביצוע…" data-note>${esc(t.note)}</textarea>
+          <button type="button" class="btn" data-save-note style="margin-top:.5rem">שמירת הערה</button>
+        </div>
+      </div>
+    </div>
+  </article>`;
+}
+function ownerColumn(owner, icon, tasks){
+  const done = tasks.filter(t=>t.status==='done').length;
+  const groups = new Map();
+  for (const t of tasks){ const c=chapterOf(t); if(!groups.has(c.key)) groups.set(c.key,{c,tasks:[]}); groups.get(c.key).tasks.push(t); }
+  const order=[...CHAPTERS.map(c=>c.key),'other'];
+  const chapters = order.filter(k=>groups.has(k)).map(k=>{
+    const g=groups.get(k);
+    return `<div class="chapter"><div class="chapter-title">${g.c.icon} ${g.c.title}</div>${g.tasks.map(taskCard).join('')}</div>`;
+  }).join('');
+  return `<section class="owner-col">
+    <div class="owner-head ${owner}"><span class="avatar">${icon}</span>${OWNER_LABEL[owner]}
+      <span class="count">${done}/${tasks.length} בוצעו</span></div>
+    ${tasks.length?chapters:'<div class="empty">אין משימות כאן היום 🎉</div>'}
+  </section>`;
+}
 function renderTasks() {
   const list = $('#tasks-list');
-  const tasks = (state.tasks || []).filter((t) => ownerFilter === 'all' || t.owner === ownerFilter);
+  const tasks = state.tasks || [];
   if (!tasks.length) {
-    list.innerHTML = emptyBox(state.tasks && state.tasks.length
-      ? 'אין משימות בסינון הזה להיום.'
-      : 'אין עדיין תוכנית ליום הזה. התוכנית היומית של Muse תופיע כאן אחרי הסנכרון של 08:00, או הוסיפו משימה ידנית למטה.');
+    list.innerHTML = emptyBox('אין עדיין תוכנית ליום הזה. התוכנית היומית של Muse תופיע כאן אחרי הסנכרון של 08:00, או הוסיפו משימה ידנית למטה.');
     return;
   }
-  list.innerHTML = tasks.map((t) => `
-    <article class="card task ${esc(t.status)}" data-id="${t.id}">
-      <div class="task-head"><div class="task-title">${esc(t.title)}</div></div>
-      <div class="meta">
-        <span class="tag owner-${esc(t.owner)}">${esc(OWNER_LABEL[t.owner] || t.owner)}</span>
-        ${t.time ? `<span class="tag">🕐 ${esc(t.time)}</span>` : ''}
-        ${t.duration_min ? `<span class="tag">${t.duration_min} דק׳</span>` : ''}
-        ${t.priority === 'high' ? '<span class="tag high">עדיפות גבוהה</span>' : ''}
-      </div>
-      ${t.details ? `<div class="details">${esc(t.details)}</div>` : ''}
-      ${t.why ? `<div class="why">${esc(t.why)}</div>` : ''}
-      <div class="status-row">
-        <button type="button" class="status-btn ${t.status === 'open' ? 'active' : ''}" data-status="open">פתוח</button>
-        <button type="button" class="status-btn ${t.status === 'done' ? 'active' : ''}" data-status="done">בוצע ✓</button>
-        <button type="button" class="status-btn ${t.status === 'skipped' ? 'active' : ''}" data-status="skipped">דולג</button>
-      </div>
-      <div class="note-row">
-        <textarea rows="2" placeholder="מה קרה בפועל? הערת ביצוע…" data-note>${esc(t.note)}</textarea>
-        <button type="button" class="btn" data-save-note style="margin-top:.5rem">שמירת הערה</button>
-      </div>
-    </article>`).join('');
-
+  const together = tasks.filter(t=>t.owner==='together');
+  list.innerHTML = `
+    ${together.length?ownerColumn('together','🤝',together):''}
+    <div class="columns">
+      ${ownerColumn('ori','👨‍🏫',tasks.filter(t=>t.owner==='ori'))}
+      ${ownerColumn('eran','🎥',tasks.filter(t=>t.owner==='eran'))}
+    </div>`;
   list.querySelectorAll('.task').forEach((card) => {
     const id = card.dataset.id;
-    card.querySelectorAll('.status-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        try {
-          await api(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status: btn.dataset.status }) });
-          const task = state.tasks.find((t) => String(t.id) === String(id));
-          if (task) task.status = btn.dataset.status;
-          renderTasks();
-          toast(btn.dataset.status === 'done' ? 'סומן כבוצע ✓' : 'עודכן');
-        } catch (err) { toast(err.message); }
-      });
+    const setStatus = async (status) => {
+      try {
+        await api(`/api/tasks/${id}`, { method:'PATCH', body: JSON.stringify({ status }) });
+        const task = state.tasks.find(t=>String(t.id)===String(id));
+        if (task) task.status = status;
+        renderTasks();
+        toast(status==='done' ? 'כל הכבוד! סומן כבוצע 🎉' : 'עודכן');
+      } catch(err){ toast(err.message); }
+    };
+    card.querySelector('[data-toggle]').addEventListener('click', () => {
+      const task = state.tasks.find(t=>String(t.id)===String(id));
+      setStatus(task && task.status==='done' ? 'open' : 'done');
+    });
+    card.querySelectorAll('[data-status]').forEach(btn =>
+      btn.addEventListener('click', () => setStatus(btn.dataset.status)));
+    card.querySelector('[data-note-toggle]').addEventListener('click', () => {
+      const row = card.querySelector('.note-row'); row.hidden = !row.hidden;
+      if (!row.hidden) row.querySelector('textarea').focus();
     });
     card.querySelector('[data-save-note]').addEventListener('click', async () => {
       const note = card.querySelector('[data-note]').value;
       try {
-        await api(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ note }) });
-        const task = state.tasks.find((t) => String(t.id) === String(id));
+        await api(`/api/tasks/${id}`, { method:'PATCH', body: JSON.stringify({ note }) });
+        const task = state.tasks.find(t=>String(t.id)===String(id));
         if (task) task.note = note;
         toast('ההערה נשמרה ✓');
-      } catch (err) { toast(err.message); }
+      } catch(err){ toast(err.message); }
     });
   });
 }
@@ -226,48 +282,51 @@ function renderScripts() {
     list.innerHTML = emptyBox('אין תסריטים ליום הזה עדיין. שני הסרטונים היומיים יופיעו כאן אחרי הסנכרון של Muse.');
     return;
   }
+  const section = (icon, title, body, open) => body ? `
+      <details class="script-section" ${open?'open':''}><summary>${icon} ${title}</summary>
+      <div class="script-body">${esc(body)}</div></details>` : '';
   list.innerHTML = scripts.map((s, idx) => `
-    <article class="card script-card" data-id="${s.id}">
-      <div class="meta">
-        <span class="tag">סרטון ${idx + 1}</span>
-        <span class="tag">${esc(FORMAT_LABEL[s.format] || s.format)}</span>
-        ${s.goal ? `<span class="tag">${esc(s.goal)}</span>` : ''}
-        ${s.publish_time ? `<span class="tag">פרסום ${esc(s.publish_time)}</span>` : ''}
-        ${s.target_duration ? `<span class="tag high">אורך יעד ${esc(s.target_duration)}</span>` : ''}
+    <article class="script-card" data-id="${s.id}">
+      <div class="script-top">
+        <div class="meta">
+          <span class="tag">${idx===0?'☀️':'🌙'} סרטון ${idx + 1}${s.publish_time?` · ${esc(s.publish_time)}`:''}</span>
+          <span class="tag">${esc(FORMAT_LABEL[s.format] || s.format)}</span>
+          ${s.target_duration ? `<span class="tag high">⏱️ ${esc(s.target_duration)}</span>` : ''}
+          <span class="tag">${esc(SCRIPT_STATUS[s.status]||s.status)}</span>
+        </div>
+        <h2>${esc(s.title)}</h2>
+        ${s.goal?`<div style="opacity:.9;font-size:.9rem">🎯 ${esc(s.goal)}</div>`:''}
       </div>
-      <h2>${esc(s.title)}</h2>
-      <div class="stat-grid growth-grid">
-        <div class="stat"><div class="num">${s.skip_rate ? `${s.skip_rate}%` : '—'}</div><div class="lbl">Skip (יעד &lt;65%)</div></div>
-        <div class="stat"><div class="num">${s.avg_watch_seconds ? `${s.avg_watch_seconds} שנ׳` : '—'}</div><div class="lbl">זמן צפייה (יעד ≥8)</div></div>
-        <div class="stat"><div class="num">${Number(s.views || 0).toLocaleString('he-IL')}</div><div class="lbl">צפיות</div></div>
-        <div class="stat"><div class="num">${Number(s.followers || 0).toLocaleString('he-IL')}</div><div class="lbl">עוקבים חדשים</div></div>
-        <div class="stat"><div class="num">${s.followersPer1000Views ?? 0}</div><div class="lbl">עוקבים ל־1K (יעד ≥1.4)</div></div>
-        <div class="stat"><div class="num">${s.savesPer1000Views ?? 0}</div><div class="lbl">שמירות ל־1K (יעד ≥3.5)</div></div>
-      </div>
-      ${s.gates && s.gates.measured ? `<div class="meta"><span class="tag ${s.gates.passed === s.gates.measured ? 'gate-pass' : 'high'}">יעדי שער: ${s.gates.passed}/${s.gates.measured} עברו</span></div>` : ''}
-      ${s.hook ? `<div class="hook">הוק: ${esc(s.hook)}</div>` : ''}
-      ${s.body ? `<div class="script-section"><h3>התסריט</h3><div class="script-body">${esc(s.body)}</div></div>` : ''}
-      ${s.filming ? `<div class="script-section"><h3>הנחיות צילום ועריכה</h3><div class="script-body">${esc(s.filming)}</div></div>` : ''}
-      ${s.caption ? `<div class="script-section"><h3>כיתוב לפוסט</h3><div class="script-body">${esc(s.caption)}</div></div>` : ''}
-      ${s.cta ? `<div class="script-section"><h3>קריאה לפעולה</h3><div class="script-body">${esc(s.cta)}</div></div>` : ''}
-      ${s.pinned_comment ? `<div class="script-section"><h3>תגובה נעוצה</h3><div class="script-body">${esc(s.pinned_comment)}</div></div>` : ''}
+      ${s.hook ? `<div class="hook">🪝 ${esc(s.hook)}</div>` : ''}
+      <div class="script-inner">
+      ${section('📝','התסריט',s.body,true)}
+      ${section('🎥','הנחיות צילום ועריכה',s.filming,false)}
+      ${section('✍️','כיתוב לפוסט',s.caption,false)}
+      ${section('📣','קריאה לפעולה',s.cta,false)}
+      ${section('📌','תגובה נעוצה',s.pinned_comment,false)}
       <div class="status-row">
         ${Object.entries(SCRIPT_STATUS).map(([key, label]) =>
           `<button type="button" class="status-btn ${s.status === key ? 'active' : ''}" data-status="${key}">${label}</button>`).join('')}
       </div>
-      <div class="script-section">
-        <h3>ביצועים</h3>
+      <details class="script-section">
+        <summary>📊 ביצועים ${s.views?`· ${Number(s.views).toLocaleString('he-IL')} צפיות`:''}</summary>
+        <div class="stat-grid">
+          <div class="stat"><div class="num">${s.skip_rate ? `${s.skip_rate}%` : '—'}</div><div class="lbl">Skip (יעד &lt;65%)</div></div>
+          <div class="stat"><div class="num">${s.avg_watch_seconds ? `${s.avg_watch_seconds} שנ׳` : '—'}</div><div class="lbl">זמן צפייה (יעד ≥8)</div></div>
+          <div class="stat"><div class="num">${s.followersPer1000Views ?? 0}</div><div class="lbl">עוקבים ל־1K (יעד ≥1.4)</div></div>
+        </div>
+        ${s.gates && s.gates.measured ? `<div class="meta"><span class="tag ${s.gates.passed === s.gates.measured ? 'gate-pass' : 'high'}">יעדי שער: ${s.gates.passed}/${s.gates.measured} עברו</span></div>` : ''}
         <div class="perf-grid">
           ${[['skip_rate', 'Skip %', '0.1'], ['avg_watch_seconds', 'זמן צפייה ממוצע (שנ׳)', '0.1'],
              ['views', 'צפיות'], ['followers', 'עוקבים חדשים'], ['shares', 'שיתופים'],
              ['saves', 'שמירות'], ['likes', 'לייקים'], ['comments', 'תגובות'], ['leads', 'לידים']]
-            .map(([k, label, step]) => `<label>${label}<input type="number" min="0" ${step ? `step="${step}" max="${k === 'skip_rate' ? 100 : ''}"` : ''} inputmode="decimal" data-perf="${k}" value="${s[k] || 0}"></label>`).join('')}
-          <p class="muted small">יעדי שער: Skip &lt;65% · זמן צפייה ≥8 שניות · שמירות ≥3.5 ל־1K · עוקבים ≥1.4 ל־1K. עוקבים ל־1K מחושב אוטומטית.</p>
+            .map(([k, label, step]) => `<label>${label}<input type="number" min="0" ${step ? `step="${step}"` : ''} inputmode="decimal" data-perf="${k}" value="${s[k] || 0}"></label>`).join('')}
         </div>
         <label style="margin-top:.7rem">הערה
           <textarea rows="2" data-note placeholder="מה עבד / לא עבד בסרטון הזה?">${esc(s.note)}</textarea>
         </label>
-        <button type="button" class="btn primary" data-save-perf>שמירת ביצועים</button>
+        <button type="button" class="btn primary big" data-save-perf>שמירת ביצועים</button>
+      </details>
       </div>
     </article>`).join('');
 
