@@ -22,8 +22,8 @@ const path = require('node:path');
 
 function emptyState() {
   return {
-    nextTaskId: 1, nextScriptId: 1, nextReviewId: 1,
-    days: {}, tasks: [], scripts: [], metrics: {}, reviews: [],
+    nextTaskId: 1, nextScriptId: 1, nextReviewId: 1, nextFeedbackId: 1,
+    days: {}, tasks: [], scripts: [], metrics: {}, reviews: [], feedbackMessages: [],
   };
 }
 function normalizeState(raw) {
@@ -31,8 +31,8 @@ function normalizeState(raw) {
   const state = { ...emptyState(), ...s };
   if (!state.days || typeof state.days !== 'object') state.days = {};
   if (!state.metrics || typeof state.metrics !== 'object') state.metrics = {};
-  for (const k of ['tasks', 'scripts', 'reviews']) if (!Array.isArray(state[k])) state[k] = [];
-  for (const [k, rows] of [['nextTaskId', state.tasks], ['nextScriptId', state.scripts], ['nextReviewId', state.reviews]]) {
+  for (const k of ['tasks', 'scripts', 'reviews', 'feedbackMessages']) if (!Array.isArray(state[k])) state[k] = [];
+  for (const [k, rows] of [['nextTaskId', state.tasks], ['nextScriptId', state.scripts], ['nextReviewId', state.reviews], ['nextFeedbackId', state.feedbackMessages]]) {
     const maxId = rows.reduce((m, r) => Math.max(m, Number(r && r.id) || 0), 0);
     if (!Number.isFinite(state[k]) || state[k] <= maxId) state[k] = maxId + 1;
   }

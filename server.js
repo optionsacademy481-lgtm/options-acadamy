@@ -463,6 +463,23 @@ function requireSyncKey(req) {
   if (!token || a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw httpError(401, 'bad sync key');
 }
 
+// ---- public feedback chat (script-library corrections) ----
+const feedbackHits = new Map(); // ip -> [timestamps]
+function feedbackAllowed(ip) {
+  const now = Date.now();
+  const hits = (feedbackHits.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+  if (hits.length >= 20) { feedbackHits.set(ip, hits); return false; }
+  hits.push(now); feedbackHits.set(ip, hits);
+  if (feedbackHits.size > 5000) feedbackHits.clear();
+  return true;
+}
+function ensureFeedback(state) {
+  if (!Array.isArray(state.feedbackMessages)) state.feedbackMessages = [];
+  if (!Number.isFinite(state.nextFeedbackId) || state.nextFeedbackId < 1) {
+    state.nextFeedbackId = state.feedbackMessages.reduce((m, r) => Math.max(m, Number(r && r.id) || 0), 0) + 1;
+  }
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
@@ -529,6 +546,28 @@ async function handler(req, res) {
       return sendJson(res, 200, { user });
     }
 
+    // ---- public feedback chat page + message intake ----
+    if (p === '/feedback-chat' && req.method === 'GET') {
+      return serveStatic(req, res, '/feedback-chat.html');
+    }
+    if (p === '/api/feedback' && req.method === 'POST') {
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+      if (!feedbackAllowed(ip)) throw httpError(429, 'יותר מדי הודעות, נסה שוב עוד כמה דקות');
+      const body = await readBody(req);
+      const text = cleanStr(body && body.text, 4000).trim();
+      if (!text) throw httpError(400, 'empty message');
+      const msg = await mutate((state) => {
+        ensureFeedback(state);
+        const row = { id: state.nextFeedbackId++, text, created_at: nowIso(), processed: false };
+        state.feedbackMessages.push(row);
+        if (state.feedbackMessages.length > 1000) {
+          state.feedbackMessages = state.feedbackMessages.slice(-1000);
+        }
+        return { ...row };
+      });
+      return sendJson(res, 201, { ok: true, id: msg.id });
+    }
+
     // ---- Muse sync API (Bearer SYNC_API_KEY) ----
     if (p.startsWith('/api/sync/')) {
       requireSyncKey(req);
@@ -567,6 +606,28 @@ async function handler(req, res) {
           else state.reviews.push({ id: state.nextReviewId++, created_at: ts, ...fields });
         });
         return sendJson(res, 200, { ok: true, externalId });
+      }
+      if (p === '/api/sync/feedback' && req.method === 'GET') {
+        const state = await readState();
+        ensureFeedback(state);
+        const onlyNew = url.searchParams.get('processed') !== 'all';
+        const messages = state.feedbackMessages
+          .filter((m) => !onlyNew || !m.processed)
+          .sort((a, b) => a.id - b.id);
+        return sendJson(res, 200, { ok: true, messages });
+      }
+      if (p === '/api/sync/feedback/processed' && req.method === 'POST') {
+        const body = await readBody(req);
+        const ids = new Set((Array.isArray(body && body.ids) ? body.ids : []).map(Number));
+        const marked = await mutate((state) => {
+          ensureFeedback(state);
+          let n = 0;
+          for (const m of state.feedbackMessages) {
+            if (ids.has(m.id) && !m.processed) { m.processed = true; m.processed_at = nowIso(); n += 1; }
+          }
+          return n;
+        });
+        return sendJson(res, 200, { ok: true, marked });
       }
       throw httpError(404, 'unknown sync endpoint');
     }
